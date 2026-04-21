@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BunnyDesk JWT Tester</title>
+    <meta
+      name="description"
+      content="Manually test a JWT-gated HTTP endpoint. Enter an email, optional user ID, and expiry — then click Send."
+    />
+    <style>
+      /* ── Reset & base ────────────────────────────────────────── */
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      :root {
+        --bg: #f0f2f5;
+        --card: #ffffff;
+        --border: #d1d5db;
+        --text: #111827;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-disabled: #93c5fd;
+        --success-bg: #dcfce7;
+        --success-text: #166534;
+        --error-bg: #fee2e2;
+        --error-text: #991b1b;
+        --neutral-bg: #f3f4f6;
+        --neutral-text: #374151;
+        --radius: 10px;
+        --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
+          Arial, sans-serif;
+      }
+
+      body {
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 32px 16px 64px;
+      }
+
+      /* ── Header ─────────────────────────────────────────────── */
+      header {
+        text-align: center;
+        margin-bottom: 28px;
+      }
+
+      header h1 {
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text);
+      }
+
+      header p {
+        margin-top: 6px;
+        font-size: 0.95rem;
+        color: var(--muted);
+      }
+
+      /* ── Card ────────────────────────────────────────────────── */
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 28px 28px 24px;
+        width: 100%;
+        max-width: 520px;
+      }
+
+      /* ── Form ────────────────────────────────────────────────── */
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      label {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      label .optional {
+        font-weight: 400;
+        color: var(--muted);
+        margin-left: 4px;
+      }
+
+      input[type='email'],
+      input[type='text'],
+      input[type='number'] {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-family: var(--font);
+        color: var(--text);
+        background: #fff;
+        transition: border-color 0.15s, box-shadow 0.15s;
+        -moz-appearance: textfield; /* Firefox: hide number spinners */
+      }
+
+      input[type='number']::-webkit-outer-spin-button,
+      input[type='number']::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+      }
+
+      input.invalid {
+        border-color: #ef4444;
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+      }
+
+      .field-hint {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      /* ── Submit button ───────────────────────────────────────── */
+      #send-btn {
+        margin-top: 4px;
+        padding: 11px;
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s, opacity 0.15s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      #send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+
+      #send-btn:disabled {
+        background: var(--accent-disabled);
+        cursor: not-allowed;
+      }
+
+      /* Spinner inside button */
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255,255,255,0.4);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+        display: none;
+      }
+
+      #send-btn.loading .spinner { display: block; }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      /* ── Divider ─────────────────────────────────────────────── */
+      .divider {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 24px 0 20px;
+      }
+
+      /* ── Result section ──────────────────────────────────────── */
+      #result-section { display: none; }
+
+      /* Status badge */
+      .badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 99px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin-bottom: 10px;
+      }
+
+      .badge.success { background: var(--success-bg); color: var(--success-text); }
+      .badge.error   { background: var(--error-bg);   color: var(--error-text);   }
+      .badge.neutral { background: var(--neutral-bg);  color: var(--neutral-text); }
+
+      .result-status {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      .result-length {
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin-bottom: 14px;
+      }
+
+      .preview-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 6px;
+      }
+
+      pre#body-preview {
+        background: #f9fafb;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px;
+        font-size: 0.82rem;
+        line-height: 1.55;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 480px;
+        overflow-y: auto;
+        color: var(--text);
+      }
+
+      /* ── Collapsible JWT section ─────────────────────────────── */
+      .jwt-toggle {
+        margin-top: 16px;
+        background: none;
+        border: none;
+        color: var(--accent);
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        transition: color 0.15s;
+      }
+
+      .jwt-toggle:hover { color: var(--accent-hover); }
+
+      .jwt-toggle .arrow {
+        display: inline-block;
+        transition: transform 0.2s;
+        font-size: 0.75rem;
+      }
+
+      .jwt-toggle[aria-expanded='true'] .arrow { transform: rotate(90deg); }
+
+      #jwt-box {
+        display: none;
+        margin-top: 8px;
+        background: #f9fafb;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px;
+        font-size: 0.78rem;
+        font-family: 'Courier New', Courier, monospace;
+        word-break: break-all;
+        line-height: 1.5;
+        color: #374151;
+        max-height: 140px;
+        overflow-y: auto;
+      }
+
+      #jwt-box.open { display: block; }
+
+      /* ── Responsive ──────────────────────────────────────────── */
+      @media (max-width: 560px) {
+        .card { padding: 20px 16px; }
+        header h1 { font-size: 1.4rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>BunnyDesk JWT Tester</h1>
+      <p>Enter an email and optional ID, click Send, see the result.</p>
+    </header>
+
+    <div class="card" role="main">
+      <!-- ── Form ─────────────────────────────────────────────── -->
+      <form id="test-form" novalidate>
+        <div class="field">
+          <label for="email">Email <span aria-hidden="true">*</span></label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="user@example.com"
+            required
+            autocomplete="email"
+          />
+        </div>
+
+        <div class="field">
+          <label for="sub">User ID / sub <span class="optional">(optional)</span></label>
+          <input
+            id="sub"
+            name="sub"
+            type="text"
+            placeholder="e.g. user_123"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="field">
+          <label for="expSeconds">
+            Expiration <span class="optional">(optional)</span>
+          </label>
+          <input
+            id="expSeconds"
+            name="expSeconds"
+            type="number"
+            placeholder="seconds from now — leave blank for no expiry"
+            min="1"
+            autocomplete="off"
+          />
+          <span class="field-hint">
+            Example: 3600 = 1 hour. Leave empty to create a non-expiring token.
+          </span>
+        </div>
+
+        <button type="submit" id="send-btn">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="btn-label">Send Request</span>
+        </button>
+      </form>
+
+      <!-- ── Result ───────────────────────────────────────────── -->
+      <section id="result-section" aria-live="polite">
+        <hr class="divider" />
+
+        <span id="status-badge" class="badge"></span>
+        <p id="result-status" class="result-status"></p>
+        <p id="result-length" class="result-length"></p>
+
+        <p class="preview-label">Response body</p>
+        <pre id="body-preview"></pre>
+
+        <button
+          id="jwt-toggle"
+          class="jwt-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="jwt-box"
+        >
+          <span class="arrow" aria-hidden="true">▶</span>
+          Show generated JWT
+        </button>
+        <div id="jwt-box" role="region" aria-label="Generated JWT token"></div>
+      </section>
+    </div>
+
+    <script>
+      'use strict';
+
+      const form        = document.getElementById('test-form');
+      const emailInput  = document.getElementById('email');
+      const subInput    = document.getElementById('sub');
+      const expInput    = document.getElementById('expSeconds');
+      const sendBtn     = document.getElementById('send-btn');
+      const btnLabel    = document.getElementById('btn-label');
+      const resultSec   = document.getElementById('result-section');
+      const statusBadge = document.getElementById('status-badge');
+      const resultStatus= document.getElementById('result-status');
+      const resultLength= document.getElementById('result-length');
+      const bodyPreview = document.getElementById('body-preview');
+      const jwtToggle   = document.getElementById('jwt-toggle');
+      const jwtBox      = document.getElementById('jwt-box');
+
+      // ── Collapsible JWT ────────────────────────────────────────
+      jwtToggle.addEventListener('click', () => {
+        const expanded = jwtToggle.getAttribute('aria-expanded') === 'true';
+        jwtToggle.setAttribute('aria-expanded', String(!expanded));
+        jwtBox.classList.toggle('open', !expanded);
+      });
+
+      // ── Email validation visual feedback ──────────────────────
+      emailInput.addEventListener('input', () => {
+        emailInput.classList.remove('invalid');
+      });
+
+      // ── Form submit ───────────────────────────────────────────
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const email = emailInput.value.trim();
+
+        // Validate email presence
+        if (!email) {
+          emailInput.classList.add('invalid');
+          emailInput.focus();
+          return;
+        }
+
+        // Basic format check
+        if (!emailInput.checkValidity()) {
+          emailInput.classList.add('invalid');
+          emailInput.focus();
+          return;
+        }
+
+        emailInput.classList.remove('invalid');
+
+        const sub        = subInput.value.trim() || null;
+        const expRaw     = expInput.value.trim();
+        const expSeconds = expRaw !== '' && !isNaN(Number(expRaw)) ? Number(expRaw) : null;
+
+        // ── Loading state ─────────────────────────────────────
+        sendBtn.disabled = true;
+        sendBtn.classList.add('loading');
+        btnLabel.textContent = 'Sending...';
+
+        // Collapse JWT box on new request
+        jwtToggle.setAttribute('aria-expanded', 'false');
+        jwtBox.classList.remove('open');
+
+        try {
+          const response = await fetch('/api/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, sub, expSeconds }),
+          });
+
+          const data = await response.json();
+          renderResult(data);
+        } catch (networkErr) {
+          // Could not even reach our own server
+          renderResult({ error: `fetch failed: ${networkErr.message}` });
+        } finally {
+          sendBtn.disabled = false;
+          sendBtn.classList.remove('loading');
+          btnLabel.textContent = 'Send Request';
+        }
+      });
+
+      // ── Render result ─────────────────────────────────────────
+      function renderResult(data) {
+        resultSec.style.display = 'block';
+
+        // ── Fetch / server error ──────────────────────────────
+        if (data.error) {
+          setBadge('error', 'ERROR');
+          resultStatus.textContent = data.error;
+          resultLength.textContent = '';
+          bodyPreview.textContent  = '';
+          jwtBox.textContent       = data.token || '';
+          jwtToggle.style.display  = data.token ? '' : 'none';
+          return;
+        }
+
+        // ── Success / HTTP response ───────────────────────────
+        const code = data.status;
+        if (code >= 200 && code < 300) {
+          setBadge('success', `${code}`);
+        } else if (code >= 400) {
+          setBadge('error', `${code}`);
+        } else {
+          setBadge('neutral', `${code}`);
+        }
+
+        resultStatus.textContent = `Status: ${code} ${data.statusText}`;
+        resultLength.textContent = `Response body length: ${data.bodyLength.toLocaleString()} character${data.bodyLength === 1 ? '' : 's'}`;
+        bodyPreview.textContent  = data.body || '(empty body)';
+
+        // JWT section
+        jwtToggle.style.display = '';
+        jwtBox.textContent = data.token;
+      }
+
+      function setBadge(type, text) {
+        statusBadge.className   = `badge ${type}`;
+        statusBadge.textContent = text;
+      }
+    </script>
+  </body>
+</html>
